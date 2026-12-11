@@ -264,6 +264,8 @@
       "label": "磁貼顏色"
     },
     "tileCtrlClose": "Ctrl+右鍵快速關閉磁貼",
+    "shortcutShowTilesFirst": "快捷鍵先顯示磁貼，再按一次新增便箋",
+    "tileAlwaysOnTop": "磁貼始終置頂",
     "tileRenderMarkdown": "磁貼渲染 Markdown",
     "tileDoubleClickToEdit": "雙擊磁貼進入編輯",
     "tileSaveReturnsToPin": "儲存後回到磁貼",

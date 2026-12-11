@@ -1,3 +1,5 @@
+import { unorderedList } from "../features/notes/unorderedList";
+import { MarkdownPreviewLazy as MarkdownPreview } from "../features/markdown/MarkdownPreviewLazy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import { useMemo } from "react";
@@ -17,6 +19,7 @@ import {
   closeCurrentWindow,
   getCurrentWindowBounds,
   recycleCurrentNotepad,
+  reportTileMode,
   setCurrentWindowAlwaysOnTop,
   showCurrentWindow,
   startCurrentWindowDrag,
@@ -53,7 +56,7 @@ import {
 import { NotepadOpenPanel } from "./NotepadOpenPanel";
 import { Tile } from "./Tile";
 
-type OpenMode = "new" | "open";
+type OpenMode = "new" | "open" | "preview";
 type NotePadStatus = "empty" | "opened" | "saved" | "dirty" | "saveFailed" | "copied";
 
 interface NotePadProps {
@@ -137,6 +140,7 @@ export function NotePad({
   const [tileColorRaw, setTileColorRaw] = useState(normalizeTileColor(initialTileColor));
   const [tileColorMode, setTileColorMode] = useState<TileColorMode>("system");
   const [surfaceFontSize, setSurfaceFontSize] = useState(14);
+  const [tileAlwaysOnTop, setTileAlwaysOnTop] = useState(false);
   const [tileRenderMarkdown, setTileRenderMarkdown] = useState(false);
   const [tileDoubleClickToEdit, setTileDoubleClickToEdit] = useState(false);
   const [tileSaveReturnsToPin, setTileSaveReturnsToPin] = useState(false);
@@ -198,7 +202,7 @@ export function NotePad({
     setEditingNoteId(note.id);
     setTitle(note.title);
     setContent(note.content);
-    setMode("new");
+    setMode("preview");
     setStatus("opened");
   }, []);
 
@@ -211,6 +215,7 @@ export function NotePad({
         if (!cancelled) {
           setNoteSurfaceAutoSave(loadedConfig.noteSurfaceAutoSave);
           setSurfaceFontSize(loadedConfig.surfaceFontSize ?? 14);
+          setTileAlwaysOnTop(loadedConfig.tileAlwaysOnTop);
           setTileRenderMarkdown(loadedConfig.tileRenderMarkdown ?? false);
           setTileDoubleClickToEdit(loadedConfig.tileDoubleClickToEdit ?? false);
           setTileSaveReturnsToPin(loadedConfig.tileSaveReturnsToPin ?? false);
@@ -267,6 +272,7 @@ export function NotePad({
       tileColor?: string;
       tileColorMode?: TileColorMode;
       surfaceFontSize?: number;
+      tileAlwaysOnTop?: boolean;
       tileRenderMarkdown?: boolean;
       tileDoubleClickToEdit?: boolean;
       tileSaveReturnsToPin?: boolean;
@@ -277,6 +283,7 @@ export function NotePad({
       setTileColorRaw(normalizeTileColor(raw));
       setTileColor(resolveTileColor(mode, raw));
       if (event.payload.surfaceFontSize != null) setSurfaceFontSize(event.payload.surfaceFontSize);
+      if (event.payload.tileAlwaysOnTop != null) setTileAlwaysOnTop(event.payload.tileAlwaysOnTop);
       if (event.payload.tileRenderMarkdown != null)
         setTileRenderMarkdown(event.payload.tileRenderMarkdown);
       if (event.payload.tileDoubleClickToEdit != null)
@@ -433,6 +440,7 @@ export function NotePad({
   const switchSurfaceMode = useCallback(
     async (nextMode: NoteSurfaceMode) => {
       const unpinnedNoteId = tileSurfaceModeUnpinNoteId(surfaceMode, nextMode, tileNoteId);
+      if (surfaceMode === "tile" && nextMode === "pad") setMode("new");
       setSurfaceMode(nextMode);
       if (unpinnedNoteId) {
         void emitTileWindowUnpinned(unpinnedNoteId).catch(() => undefined);
@@ -441,10 +449,6 @@ export function NotePad({
       try {
         const currentBounds = await getCurrentWindowBounds();
         const targetBounds = getSurfaceTargetBounds(nextMode, currentBounds);
-
-        if (nextMode === "tile") {
-          await setCurrentWindowAlwaysOnTop(true);
-        }
 
         await animateCurrentWindowBounds(targetBounds);
       } catch (error) {
@@ -468,8 +472,13 @@ export function NotePad({
   }, [switchSurfaceMode]);
 
   useEffect(() => {
-    if (surfaceMode !== "tile") return;
-    void setCurrentWindowAlwaysOnTop(true).catch(() => undefined);
+    void setCurrentWindowAlwaysOnTop(surfaceMode === "pad" || tileAlwaysOnTop).catch(
+      () => undefined,
+    );
+  }, [surfaceMode, tileAlwaysOnTop]);
+
+  useEffect(() => {
+    void reportTileMode(surfaceMode === "tile").catch(() => undefined);
   }, [surfaceMode]);
 
   const handleSave = useCallback(
@@ -765,14 +774,18 @@ export function NotePad({
             >
               <div className="flex items-center gap-0.5">
                 <button
-                  onClick={resetDraft}
+                  onClick={() => (editingNoteId ? setMode("new") : resetDraft())}
                   className={`relative px-3.5 py-1.5 text-[13px] rounded-t-lg transition-all duration-200 cursor-pointer ${
                     mode === "new"
                       ? "text-bamboo font-medium"
                       : "text-ink-ghost hover:text-ink-faint"
                   }`}
                 >
-                  {editingNoteId ? tabLabels.edit : tabLabels.new}
+                  {mode === "preview"
+                    ? t("settings.defaultView.preview")
+                    : editingNoteId
+                      ? tabLabels.edit
+                      : tabLabels.new}
                   {mode === "new" && (
                     <div className="absolute bottom-0 left-3 right-3 h-[2px] bg-bamboo rounded-full" />
                   )}
@@ -793,6 +806,41 @@ export function NotePad({
               </div>
 
               <div className="ml-auto flex items-center gap-1.5">
+                {mode === "preview" && (
+                  <button
+                    title={tabLabels.edit}
+                    aria-label={tabLabels.edit}
+                    onClick={() => setMode("new")}
+                    className="w-7 h-7 rounded-lg hover:bg-paper-warm"
+                  >
+                    ✎
+                  </button>
+                )}
+                {mode === "new" && (
+                  <button
+                    title={t("main.toolbar.ul")}
+                    aria-label={t("main.toolbar.ul")}
+                    className="w-7 h-7 rounded-lg hover:bg-paper-warm"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      const textarea = contentRef.current;
+                      if (!textarea) return;
+                      const list = unorderedList(
+                        content,
+                        textarea.selectionStart,
+                        textarea.selectionEnd,
+                      );
+                      textarea.focus();
+                      textarea.select();
+                      document.execCommand("insertText", false, list.value);
+                      setContent(list.value);
+                      setStatus("dirty");
+                      requestAnimationFrame(() => textarea.setSelectionRange(list.start, list.end));
+                    }}
+                  >
+                    ☷
+                  </button>
+                )}
                 <button
                   onClick={() => void handlePin()}
                   className="group w-7 h-7 flex items-center justify-center rounded-lg transition-all duration-200 cursor-pointer text-ink-ghost hover:text-ink-faint hover:bg-paper-warm"
@@ -835,7 +883,17 @@ export function NotePad({
 
             <div className="mx-4 mt-1 h-px bg-paper-deep/50" />
 
-            {mode === "new" ? (
+            {mode === "preview" ? (
+              <article className="flex-1 min-h-0 overflow-auto px-4 py-3">
+                {title && <h2 className="font-display mb-2">{title}</h2>}
+                <MarkdownPreview
+                  content={content}
+                  fontSize={surfaceFontSize}
+                  renderHtml={false}
+                  imageBaseDir={imageBaseDir ?? undefined}
+                />
+              </article>
+            ) : mode === "new" ? (
               <div
                 data-pad-editor-body="true"
                 className="px-4 pt-3 pb-2 flex flex-col flex-1 min-h-0"

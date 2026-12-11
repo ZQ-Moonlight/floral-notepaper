@@ -264,6 +264,8 @@
       "label": "Tile color"
     },
     "tileCtrlClose": "Ctrl+Right-click to close tile",
+    "shortcutShowTilesFirst": "Show tiles on the first shortcut press, create a note on the second",
+    "tileAlwaysOnTop": "Keep tiles on top",
     "tileRenderMarkdown": "Render Markdown on tile",
     "tileDoubleClickToEdit": "Double-click tile to edit",
     "tileSaveReturnsToPin": "Return to tile after saving",

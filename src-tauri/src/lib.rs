@@ -496,6 +496,7 @@ pub fn run() {
             start_shortcut_recording,
             stop_shortcut_recording,
             open_notepad_window,
+            desktop::report_tile_mode,
             recycle_notepad_window,
             start_window_drag_with_offset,
             open_tile_window,

@@ -37,6 +37,10 @@ export function isCurrentWindowMaximized(): Promise<boolean> {
   return getCurrentWindow().isMaximized();
 }
 
+export function reportTileMode(tile: boolean): Promise<void> {
+  return invoke("report_tile_mode", { tile });
+}
+
 export function setCurrentWindowAlwaysOnTop(enabled: boolean): Promise<void> {
   return getCurrentWindow().setAlwaysOnTop(enabled);
 }

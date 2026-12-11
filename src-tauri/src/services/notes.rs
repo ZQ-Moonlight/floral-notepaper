@@ -75,6 +75,10 @@ pub struct AppConfig {
     #[serde(default)]
     pub tile_save_returns_to_pin: bool,
     #[serde(default)]
+    pub tile_always_on_top: bool,
+    #[serde(default = "default_shortcut_show_tiles_first")]
+    pub shortcut_show_tiles_first: bool,
+    #[serde(default)]
     pub tile_render_markdown: bool,
     #[serde(default)]
     pub render_html_markdown: bool,
@@ -1156,6 +1160,8 @@ impl NoteStore {
             tile_ctrl_close: default_tile_ctrl_close(),
             tile_double_click_to_edit: false,
             tile_save_returns_to_pin: false,
+            tile_always_on_top: false,
+            shortcut_show_tiles_first: default_shortcut_show_tiles_first(),
             tile_render_markdown: false,
             render_html_markdown: false,
             split_scroll_sync: true,
@@ -1736,6 +1742,10 @@ fn default_tile_ctrl_close() -> bool {
     true
 }
 
+fn default_shortcut_show_tiles_first() -> bool {
+    true
+}
+
 fn default_split_scroll_sync() -> bool {
     true
 }
@@ -1918,6 +1928,8 @@ mod tests {
             tile_ctrl_close: true,
             tile_double_click_to_edit: true,
             tile_save_returns_to_pin: true,
+            tile_always_on_top: false,
+            shortcut_show_tiles_first: false,
             tile_render_markdown: false,
             render_html_markdown: false,
             split_scroll_sync: true,

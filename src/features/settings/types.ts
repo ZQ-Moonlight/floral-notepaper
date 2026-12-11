@@ -25,6 +25,8 @@ export interface AppConfig {
   tileCtrlClose: boolean;
   tileDoubleClickToEdit: boolean;
   tileSaveReturnsToPin: boolean;
+  tileAlwaysOnTop: boolean;
+  shortcutShowTilesFirst: boolean;
   tileRenderMarkdown: boolean;
   renderHtmlMarkdown: boolean;
   splitScrollSync: boolean;

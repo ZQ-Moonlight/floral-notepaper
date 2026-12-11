@@ -1,3 +1,4 @@
+import { unorderedList } from "../features/notes/unorderedList";
 import {
   useCallback,
   useDeferredValue,
@@ -205,21 +206,10 @@ function applyFormat(
       break;
     }
     case "ul": {
-      if (selected.includes("\n")) {
-        const lines = selected
-          .split("\n")
-          .map((l) => `- ${l}`)
-          .join("\n");
-        result = before + lines + after;
-        cursorStart = start;
-        cursorEnd = start + lines.length;
-      } else {
-        const fallback = translate("main.formatSample.listItem", { defaultValue: "列表项" });
-        const item = `- ${selected || fallback}`;
-        result = before + item + after;
-        cursorStart = start + 2;
-        cursorEnd = cursorStart + (selected || fallback).length;
-      }
+      const list = unorderedList(value, start, end);
+      result = list.value;
+      cursorStart = list.start;
+      cursorEnd = list.end;
       break;
     }
     case "ol": {
@@ -2079,7 +2069,7 @@ export function MainWindow({
                   data-testid="main-about-update-label"
                   className={`overflow-hidden whitespace-nowrap text-[11px] font-body leading-none transition-[max-width,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                     aboutButtonExpanded
-                      ? "max-w-[24px] translate-x-0 opacity-100"
+                      ? "max-w-[24px] opacity-100"
                       : "max-w-0 translate-x-1 opacity-0"
                   }`}
                 >
@@ -3084,21 +3074,21 @@ export function MainWindow({
             <div className="absolute inset-0 z-20" onClick={handleCloseSettings} />
           )}
           <div
-            className={`relative shrink-0 overflow-hidden h-full transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`min-h-0 self-stretch shrink-0 overflow-clip transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               sidePanelExpanded || mountedSidePanel ? "border-l border-paper-deep/20" : "border-l-0"
             } ${
               settingsOverlay
-                ? `absolute right-0 top-0 bottom-0 z-30 ${visibleSidePanel ? "w-[360px] shadow-xl" : "w-0"}`
-                : `${sidePanelExpanded ? "w-[360px]" : "w-0"}`
+                ? `absolute inset-y-0 right-0 z-30 ${visibleSidePanel ? "w-[360px] shadow-xl" : "w-0"}`
+                : `relative ${sidePanelExpanded ? "w-[360px]" : "w-0"}`
             }`}
           >
             <div
-              className={`absolute inset-0 w-[360px] h-full transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              className={`absolute inset-y-0 left-0 flex w-[360px] min-h-0 flex-col transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 mountedSidePanel === "about"
                   ? sidePanelContentVisible && visibleSidePanel === "about"
-                    ? "translate-x-0 opacity-100"
-                    : "pointer-events-none translate-x-4 opacity-0"
-                  : "pointer-events-none translate-x-4 opacity-0"
+                    ? "opacity-100"
+                    : "pointer-events-none opacity-0"
+                  : "pointer-events-none opacity-0"
               }`}
             >
               {mountedSidePanel === "about" ? (
@@ -3108,12 +3098,12 @@ export function MainWindow({
               ) : null}
             </div>
             <div
-              className={`absolute inset-0 w-[360px] h-full transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              className={`absolute inset-y-0 left-0 flex w-[360px] min-h-0 flex-col transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 mountedSidePanel === "settings"
                   ? sidePanelContentVisible && visibleSidePanel === "settings"
-                    ? "translate-x-0 opacity-100"
-                    : "pointer-events-none translate-x-4 opacity-0"
-                  : "pointer-events-none translate-x-4 opacity-0"
+                    ? "opacity-100"
+                    : "pointer-events-none opacity-0"
+                  : "pointer-events-none opacity-0"
               }`}
             >
               {mountedSidePanel === "settings" && settingsConfig ? (

@@ -544,6 +544,8 @@ struct WindowOpenOptions {
 
 #[derive(Default)]
 struct RuntimeState {
+    tile_labels: Mutex<std::collections::BTreeSet<String>>,
+    tiles_raised_by_shortcut: AtomicBool,
     is_exiting: AtomicBool,
     windows_hidden: AtomicBool,
     hidden_window_labels: Mutex<Vec<String>>,
@@ -1074,6 +1076,13 @@ pub fn apply_runtime_config(
     next: &AppConfig,
 ) -> Result<(), Box<dyn Error>> {
     let changes = runtime_config_changes(previous, next);
+    if previous.tile_always_on_top != next.tile_always_on_top
+        || previous.shortcut_show_tiles_first != next.shortcut_show_tiles_first
+    {
+        app.state::<RuntimeState>()
+            .tiles_raised_by_shortcut
+            .store(false, Ordering::SeqCst);
+    }
 
     if changes.global_shortcut_changed || changes.toggle_visibility_shortcut_changed {
         apply_global_shortcut_config(app, next)?;
@@ -1160,6 +1169,11 @@ pub fn setup_desktop(app: &mut App) -> Result<(), Box<dyn Error>> {
 
 pub fn handle_window_event(window: &Window, event: &WindowEvent) {
     if matches!(event, WindowEvent::Destroyed) {
+        if let Some(state) = window.try_state::<RuntimeState>() {
+            if let Ok(mut labels) = state.tile_labels.lock() {
+                labels.remove(window.label());
+            }
+        }
         if let Some(note_id) = window.label().strip_prefix("tile-") {
             let _ = window
                 .app_handle()
@@ -1787,7 +1801,7 @@ fn open_tile_window_now(
             title: locales::tile_window_title(locale).to_string(),
             specs,
             decorations: false,
-            always_on_top: true,
+            always_on_top: load_config()?.tile_always_on_top,
             shadow: false,
             skip_taskbar: true,
             bounds,
@@ -1944,6 +1958,49 @@ fn setup_autostart_plugin(_app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+#[tauri::command]
+pub fn report_tile_mode(window: tauri::WebviewWindow, tile: bool) {
+    let state = window.state::<RuntimeState>();
+    let mut labels = state.tile_labels.lock().unwrap_or_else(|e| e.into_inner());
+    if tile {
+        labels.insert(window.label().to_owned());
+    } else {
+        labels.remove(window.label());
+    }
+}
+
+#[cfg(desktop)]
+fn raise_shortcut_tiles(app: &AppHandle) -> bool {
+    let state = app.state::<RuntimeState>();
+    let labels = state
+        .tile_labels
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone();
+    let tiles: Vec<_> = labels
+        .iter()
+        .filter_map(|label| app.get_webview_window(label))
+        .filter(|window| window.is_visible().unwrap_or(false))
+        .collect();
+
+    let already_raised = state.tiles_raised_by_shortcut.swap(false, Ordering::SeqCst);
+    if already_raised && tiles.iter().any(|w| w.is_focused().unwrap_or(false)) {
+        return false;
+    }
+
+    let mut raised = false;
+    for window in tiles {
+        if window.is_minimized().unwrap_or(false) {
+            let _ = window.unminimize();
+        }
+        raised |= window.set_focus().is_ok();
+    }
+    state
+        .tiles_raised_by_shortcut
+        .store(raised, Ordering::SeqCst);
+    raised
+}
+
 #[cfg(desktop)]
 fn setup_global_shortcut_plugin(app: &AppHandle) -> tauri::Result<()> {
     app.plugin(
@@ -1968,13 +2025,20 @@ fn setup_global_shortcut_plugin(app: &AppHandle) -> tauri::Result<()> {
                         }
                     }
                     ShortcutAction::OpenNotepad => {
-                        let bounds = if load_config().map(|c| c.open_at_cursor).unwrap_or(true) {
+                        let config = load_config().ok();
+                        let tiles_first = config
+                            .as_ref()
+                            .is_some_and(|c| !c.tile_always_on_top && c.shortcut_show_tiles_first);
+                        let bounds = if config.as_ref().map(|c| c.open_at_cursor).unwrap_or(true) {
                             let specs = saved_surface_specs(app);
                             cursor_centered_bounds(&specs)
                         } else {
                             None
                         };
                         if let Err(error) = app.run_on_main_thread(move || {
+                            if tiles_first && raise_shortcut_tiles(&app_for_closure) {
+                                return;
+                            }
                             if let Err(error) =
                                 open_notepad_window_now(&app_for_closure, None, bounds)
                             {
@@ -2592,6 +2656,8 @@ mod tests {
             tile_ctrl_close: true,
             tile_double_click_to_edit: false,
             tile_save_returns_to_pin: false,
+            tile_always_on_top: false,
+            shortcut_show_tiles_first: false,
             tile_render_markdown: false,
             render_html_markdown: false,
             split_scroll_sync: true,
@@ -2677,6 +2743,8 @@ mod tests {
             tile_ctrl_close: true,
             tile_double_click_to_edit: false,
             tile_save_returns_to_pin: false,
+            tile_always_on_top: false,
+            shortcut_show_tiles_first: false,
             tile_render_markdown: false,
             render_html_markdown: false,
             split_scroll_sync: true,
@@ -2714,6 +2782,8 @@ mod tests {
             tile_ctrl_close: true,
             tile_double_click_to_edit: true,
             tile_save_returns_to_pin: true,
+            tile_always_on_top: false,
+            shortcut_show_tiles_first: false,
             tile_render_markdown: false,
             render_html_markdown: false,
             split_scroll_sync: true,

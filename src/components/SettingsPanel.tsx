@@ -89,8 +89,8 @@ export function SettingsPanel({ config, onChange, onMigrateDataDir, onClose }: S
   );
 
   return (
-    <aside className="w-[360px] h-full shrink-0 border-l border-paper-deep/30 bg-cloud/92 backdrop-blur-sm flex flex-col">
-      <div className="flex items-center justify-between h-11 px-4 border-b border-paper-deep/25">
+    <aside className="min-h-0 flex-1 overflow-clip border-l border-paper-deep/30 bg-cloud flex flex-col">
+      <div className="flex items-center justify-between h-11 shrink-0 px-4 border-b border-paper-deep/25">
         <h2 className="text-[13px] font-display font-medium text-ink-soft">
           {t("settings.title", { defaultValue: "应用设置" })}
         </h2>
@@ -114,7 +114,7 @@ export function SettingsPanel({ config, onChange, onMigrateDataDir, onClose }: S
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto scrollbar-hidden px-4 py-4 space-y-5">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-5">
         <section className="space-y-2">
           <label className="block text-[11px] font-body text-ink-faint">
             {t("settings.theme.label", { defaultValue: "主题" })}
@@ -193,6 +193,20 @@ export function SettingsPanel({ config, onChange, onMigrateDataDir, onClose }: S
             checked={config.rememberSurfaceSize}
             onChange={(checked) => setConfigValue("rememberSurfaceSize", checked)}
           />
+          <ToggleRow
+            label={t("settings.tileAlwaysOnTop")}
+            checked={config.tileAlwaysOnTop}
+            onChange={(checked) => setConfigValue("tileAlwaysOnTop", checked)}
+          />
+          {!config.tileAlwaysOnTop && (
+            <div className="ml-5">
+              <ToggleRow
+                label={t("settings.shortcutShowTilesFirst")}
+                checked={config.shortcutShowTilesFirst}
+                onChange={(checked) => setConfigValue("shortcutShowTilesFirst", checked)}
+              />
+            </div>
+          )}
           <ToggleRow
             label={t("settings.tileRenderMarkdown", { defaultValue: "磁贴渲染 Markdown" })}
             checked={config.tileRenderMarkdown}
